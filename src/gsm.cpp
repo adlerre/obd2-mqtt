@@ -34,6 +34,26 @@ TinyGPSPlus gps;
 
 #include "soc/adc_periph.h"
 
+#if defined(MAX17048_I2C_ADDRESS)
+static bool max17048ReadReg16(const uint8_t reg, uint16_t &value) {
+    uint8_t addr = MAX17048_I2C_ADDRESS;
+
+    Wire.beginTransmission(addr);
+    Wire.write(reg);
+    // keep the bus (repeated start), MAX17048 expects register pointer + read in one transaction
+    if (Wire.endTransmission(false) != 0) {
+        return false;
+    }
+    if (Wire.requestFrom(addr, (uint8_t) 2) != 2) {
+        return false;
+    }
+    uint8_t msb = Wire.read();
+    uint8_t lsb = Wire.read();
+    value = ((uint16_t) msb << 8) | lsb;
+    return true;
+}
+#endif
+
 int GSM::convertSQToRSSI(int signalQuality) {
     if (signalQuality > 0 && signalQuality <= 32) {
         return (111 - signalQuality * 2 - 2) * -1;
@@ -645,6 +665,26 @@ bool GSM::isBatteryUsed() {
 #if DEVICE_HAS_BATTERY && defined(BOARD_BAT_ADC_PIN)
     pinMode(BOARD_BAT_ADC_PIN, INPUT);
     return digitalRead(BOARD_BAT_ADC_PIN) == HIGH;
+#elif defined(MAX17048_I2C_ADDRESS)
+    uint16_t raw;
+
+    // Is the battery even present/plausible? (VCELL: 78.125 µV/LSB)
+    if (!max17048ReadReg16(REG_VCELL, raw)) {
+        return false;
+    }
+    float vcell = raw * 78.125e-6f;
+    if (vcell < 2.5f || vcell > 4.5f) {
+        return false; // no cell
+    }
+
+    // Read charging/discharging rate (signed)
+    if (!max17048ReadReg16(REG_CRATE, raw)) {
+        return false;
+    }
+    int16_t crate = (int16_t) raw;
+
+    // negative = battery is releasing energy = in use
+    return crate <= CRATE_DISCHARGE_TH;
 #else
     return false;
 #endif
@@ -666,12 +706,10 @@ unsigned int GSM::getBatteryVoltage() {
 #ifdef BOARD_BAT_ADC_PIN
     return analogReadMilliVolts(BOARD_BAT_ADC_PIN) * 2;
 #elif defined(MAX17048_I2C_ADDRESS)
-    Wire.beginTransmission(MAX17048_I2C_ADDRESS);
-    Wire.write(0x02);
-    Wire.endTransmission();
-
-    Wire.requestFrom(MAX17048_I2C_ADDRESS, 2);
-    uint16_t result = ((uint16_t) Wire.read() << 8) | Wire.read();
+    uint16_t result = 0;
+    if (!max17048ReadReg16(REG_VCELL, result)) {
+        return 0;
+    }
 
     return static_cast<int>(1.0f * result * 78.125f / 1000.0f);
 #else
@@ -681,12 +719,11 @@ unsigned int GSM::getBatteryVoltage() {
 
 float GSM::getBatteryLevel() {
 #if defined(MAX17048_I2C_ADDRESS)
-    Wire.beginTransmission(MAX17048_I2C_ADDRESS);
-    Wire.write(0x04);
-    Wire.endTransmission();
+    uint16_t result = 0;
+    if (!max17048ReadReg16(REG_LEVEL, result)) {
+        return 0;
+    }
 
-    Wire.requestFrom(MAX17048_I2C_ADDRESS, 2);
-    uint16_t result = ((uint16_t) Wire.read() << 8) | Wire.read();
     if (result > 25600) result = 25600;
 
     return 1.0f * result / 256.0f;

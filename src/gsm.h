@@ -65,7 +65,13 @@
 #elif defined(MAX17048_I2C_ADDRESS)
 #define DEVICE_BATTERY_VOLTAGE  true
 #define DEVICE_BATTERY_LEVEL    true
+// TODO: deep sleep needs ULP-RISC-V on ESP32-S3 (not available with Arduino 2.x)
 #define DEVICE_CAN_DEEP_SLEEP   false
+
+#define REG_VCELL               0x02    // 16-bit word, 78.125 uV/LSB
+#define REG_LEVEL               0x04
+#define REG_CRATE               0x16    // signed, 0.208 %/h per LSB
+#define CRATE_DISCHARGE_TH      (-4)    // ~ -0.83 %/h
 
 #include <Wire.h>
 #endif
