@@ -33,6 +33,7 @@ TinyGPSPlus gps;
 #endif
 
 #include "soc/adc_periph.h"
+#include "soc/rtc_cntl_reg.h"
 
 #if defined(MAX17048_I2C_ADDRESS)
 static bool max17048ReadReg16(const uint8_t reg, uint16_t &value) {
@@ -209,11 +210,29 @@ void GSM::ulpPrepareSleep() {
         unsigned int channel = adcChannelNum(static_cast<gpio_num_t>(BOARD_BAT_ADC_PIN));
 
         // configure channel for ulp usage
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+        // ESP-IDF 5 aborts if the legacy ADC driver is used together with the oneshot driver
+        // used by analogReadMilliVolts(), so release Arduino's ADC unit and hand it over to the ULP
+        perimanClearPinBus(BOARD_BAT_ADC_PIN);
+
+        ulp_adc_cfg_t cfg = {
+            .adc_n = ADC_UNIT_1,
+            .channel = static_cast<adc_channel_t>(channel),
+            .atten = ADC_ATTEN_DB_12,
+            .width = ADC_BITWIDTH_12,
+            .ulp_mode = ADC_ULP_MODE_FSM,
+        };
+        if (ulp_adc_init(&cfg) != ESP_OK) {
+            log_e("Failed to init ADC for ULP");
+            return;
+        }
+#else
         adc1_config_channel_atten(static_cast<adc1_channel_t>(channel), ADC_ATTEN_DB_12);
         adc1_config_width(ADC_WIDTH_BIT_12);
         // @FIXME read adc value before ULP enable, fixes reading issues in deep sleep
         adc1_get_raw(static_cast<adc1_channel_t>(channel));
         adc1_ulp_enable();
+#endif
 
         ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
     }
@@ -565,13 +584,18 @@ bool GSM::hasGPSLocation() {
 void GSM::enableGPS() {
 #if defined TINY_GSM_MODEM_HAS_GPS
 #if !defined(TINY_GSM_MODEM_SARAR5) // not needed for this module
+    long start = millis();
     Serial.print("Enabling GPS/GNSS/GLONASS...");
-    while (!modem.enableGPS(MODEM_GPS_ENABLE_GPIO)) {
+    while (!modem.enableGPS(MODEM_GPS_ENABLE_GPIO) && millis() - start < 5000) {
         Serial.print(".");
     }
-    Serial.println("...success");
 
-    modem.setGPSBaud(115200);
+    if (millis() - start > 5000) {
+        Serial.println("...timeout");
+    } else {
+        Serial.println("...success");
+        modem.setGPSBaud(115200);
+    }
 #endif
 #elif defined LILYGO_GPS_SHIELD
     SerialGPS.begin(9600, SERIAL_8N1, BOARD_GPS_RX_PIN, BOARD_GPS_TX_PIN);

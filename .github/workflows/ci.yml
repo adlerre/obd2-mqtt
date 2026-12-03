@@ -74,7 +74,10 @@ jobs:
             T-SIM7070G,
             T-SIM7070G_BLE,
             WS-A7670E_BLE,
-            WS-A7670E_R2_BLE
+            WS-A7670E_R2_BLE,
+            P3_T-A7670X,
+            P3_T-A7670X_BLE,
+            P3_WS-A7670E_BLE
           ]
 
     steps:
@@ -158,7 +161,10 @@ jobs:
             T-SIM7070G,
             T-SIM7070G_BLE,
             WS-A7670E_BLE,
-            WS-A7670E_R2_BLE
+            WS-A7670E_R2_BLE,
+            P3_T-A7670X,
+            P3_T-A7670X_BLE,
+            P3_WS-A7670E_BLE
           ]
 
     steps:

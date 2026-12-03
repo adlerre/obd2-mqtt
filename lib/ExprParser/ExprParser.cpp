@@ -22,6 +22,8 @@
 #include <cstring>
 #include <cmath>
 
+using namespace std;
+
 // Parser constructor.
 ExprParser::ExprParser() : token{}, tokType(0) {
     exp_ptr = nullptr;

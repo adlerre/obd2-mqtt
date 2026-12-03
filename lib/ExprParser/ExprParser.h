@@ -23,8 +23,6 @@
 #define PI 3.1415926535897932384626433832795
 #endif
 
-using namespace std;
-
 enum types { DELIMITER = 1, VARIABLE, NUMBER, FUNCTION };
 
 constexpr int NUMVARS = 26;
