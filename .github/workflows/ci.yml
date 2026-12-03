@@ -201,6 +201,7 @@ jobs:
           mkdir -p package
           rm -rf package/*.zip
           cp -f ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin "package/boot_app0.bin"
+          ls -la ".pio/build/${{ matrix.envs }}/" 
           cp -f ".pio/build/${{ matrix.envs }}/firmware.bin" "package/firmware.bin"
           cp -f ".pio/build/${{ matrix.envs }}/bootloader.bin" "package/bootloader.bin"
           cp -f ".pio/build/${{ matrix.envs }}/partitions.bin" "package/partitions.bin"
