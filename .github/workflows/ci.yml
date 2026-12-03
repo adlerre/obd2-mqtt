@@ -120,11 +120,17 @@ jobs:
       - name: Clean old build files
         run: pio run --target clean -e ${{ matrix.envs }}
 
-      - name: Build Filesystem
-        run: pio run --target buildfs -e ${{ matrix.envs }}
+      # pioarduino compiles the IDF libs (custom_sdkconfig) on the first run, which yields a
+      # different project checksum than later runs, so the next run wipes the build dir
+      - name: Compile framework libraries (pioarduino)
+        if: startsWith(matrix.envs, 'P3_')
+        run: pio run -e ${{ matrix.envs }}
 
       - name: Build Firmware
         run: pio run -e ${{ matrix.envs }}
+
+      - name: Build Filesystem
+        run: pio run --target buildfs -e ${{ matrix.envs }}
 
   #########################################################################################
   ## Build Package
