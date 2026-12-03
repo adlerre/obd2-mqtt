@@ -120,11 +120,11 @@ jobs:
       - name: Clean old build files
         run: pio run --target clean -e ${{ matrix.envs }}
 
-      - name: Build Firmware
-        run: pio run -e ${{ matrix.envs }}
-
       - name: Build Filesystem
         run: pio run --target buildfs -e ${{ matrix.envs }}
+
+      - name: Build Firmware
+        run: pio run -e ${{ matrix.envs }}
 
   #########################################################################################
   ## Build Package
