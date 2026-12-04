@@ -35,6 +35,11 @@ TinyGPSPlus gps;
 #include "soc/adc_periph.h"
 #include "soc/rtc_cntl_reg.h"
 
+#if defined(MAX17048_I2C_ADDRESS) && DEVICE_CAN_DEEP_SLEEP
+#include "ulp_main.h"
+#include "ulp_main_bin.h"
+#endif
+
 #if defined(MAX17048_I2C_ADDRESS)
 static bool max17048ReadReg16(const uint8_t reg, uint16_t &value) {
     uint8_t addr = MAX17048_I2C_ADDRESS;
@@ -199,6 +204,18 @@ void GSM::ulpInit(unsigned int threshold, unsigned int highThreshold, int wakeup
         // Run ULP program
         ESP_ERROR_CHECK(ulp_run(ULP_START_OFFSET));
     }
+#elif DEVICE_CAN_DEEP_SLEEP && defined(MAX17048_I2C_ADDRESS)
+    // the ULP-RISC-V program only runs in deep sleep, see ulpPrepareSleep()
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_ULP) {
+        log_d("Wakeup caused by ULP program, VCELL %u (min %u), I2C errors %u",
+              (unsigned) ulp_vcell_last, (unsigned) ulp_vcell_min, (unsigned) ulp_i2c_errors);
+    }
+
+    // stop it after a wakeup from deep sleep and hand the I2C pins back to Wire
+    ulp_riscv_timer_stop();
+    ulp_riscv_halt();
+    rtc_gpio_deinit(static_cast<gpio_num_t>(MAX17048_I2C_SDA));
+    rtc_gpio_deinit(static_cast<gpio_num_t>(MAX17048_I2C_SCL));
 #endif
 }
 
@@ -236,6 +253,41 @@ void GSM::ulpPrepareSleep() {
 
         ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
     }
+#elif DEVICE_CAN_DEEP_SLEEP && defined(MAX17048_I2C_ADDRESS)
+    // start value for the ULP, read before Wire releases the pins
+    uint16_t vcell = 0;
+    max17048ReadReg16(REG_VCELL, vcell);
+    Wire.end();
+
+    if (ulp_riscv_load_binary(ulp_main_bin, sizeof(ulp_main_bin)) != ESP_OK) {
+        log_e("Failed to load ULP program");
+        return;
+    }
+
+    // the ULP drives the pins as RTC GPIOs (software I2C)
+    for (const auto pin: {MAX17048_I2C_SDA, MAX17048_I2C_SCL}) {
+        rtc_gpio_init(static_cast<gpio_num_t>(pin));
+        rtc_gpio_set_direction(static_cast<gpio_num_t>(pin), RTC_GPIO_MODE_INPUT_OUTPUT_OD);
+        rtc_gpio_pullup_en(static_cast<gpio_num_t>(pin));
+        rtc_gpio_pulldown_dis(static_cast<gpio_num_t>(pin));
+    }
+
+    ulp_sda_pin = MAX17048_I2C_SDA;
+    ulp_scl_pin = MAX17048_I2C_SCL;
+    // VCELL: 78.125 µV/LSB
+    ulp_vcell_threshold = ULP_VCELL_THRESHOLD_MV * 1000 * 1000 / 78125;
+    ulp_vcell_min = vcell;
+    ulp_vcell_last = vcell;
+    ulp_settle_runs = ULP_SETTLE_TIME_S / ULP_WAKEUP_PERIOD_S;
+    ulp_i2c_errors = 0;
+
+    ESP_ERROR_CHECK(ulp_set_wakeup_period(0, ULP_WAKEUP_PERIOD_S * 1000 * 1000));
+    if (ulp_riscv_run() != ESP_OK) {
+        log_e("Failed to start ULP program");
+        return;
+    }
+
+    ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
 #endif
 }
 
@@ -336,6 +388,11 @@ void GSM::connectToNetwork() {
 #elif defined(LILYGO_T_A7670) or defined(LILYGO_T_CALL_A7670_V1_0) or defined(LILYGO_T_CALL_A7670_V1_1) or defined(LILYGO_T_A7608X) or defined(LILYGO_SIM7000G) or defined(LILYGO_SIM7070G) or defined(WS_A7670E) or defined(WS_A7670E_R2)
     // Turn on DC boost to power on the modem
 #ifdef BOARD_POWERON_PIN
+#if defined(WS_A7670E) or defined(WS_A7670E_R2)
+    // release the hold from deep sleep, see powerOff()
+    gpio_hold_dis(static_cast<gpio_num_t>(BOARD_POWERON_PIN));
+    gpio_deep_sleep_hold_dis();
+#endif
     pinMode(BOARD_POWERON_PIN, OUTPUT);
     digitalWrite(BOARD_POWERON_PIN, HIGH);
 #endif
@@ -459,6 +516,14 @@ void GSM::powerOff() {
     while (modem.testAT()) {
         delay(500);
     }
+
+#if defined(WS_A7670E) or defined(WS_A7670E_R2)
+    // PWRKEY is held active on this board, so the modem starts again unless the supply is cut,
+    // keep it cut in deep sleep too
+    digitalWrite(BOARD_POWERON_PIN, LOW);
+    gpio_hold_en(static_cast<gpio_num_t>(BOARD_POWERON_PIN));
+    gpio_deep_sleep_hold_en();
+#endif
 }
 
 bool GSM::checkNetwork(bool resetConnection) {

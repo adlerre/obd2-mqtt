@@ -26,9 +26,9 @@
 // The modem boot pin needs to follow the startup sequence.
 #define BOARD_PWRKEY_PIN                    (4)
 #define BOARD_ADC_PIN                       (35)
-// The modem power switch must be set to HIGH for the modem to supply power.
-#define BOARD_POWERON_PIN                   (12)
-#define MODEM_RING_PIN                      (33)
+// Switches the modem supply (HIGH = on), only if the DIP switch for the 4G module is off.
+// PWRKEY is held active by hardware, the modem only stays off without supply.
+#define BOARD_POWERON_PIN                   (33)
 #define MODEM_RESET_PIN                     (5)
 #define BOARD_MISO_PIN                      (2)
 #define BOARD_MOSI_PIN                      (15)
@@ -55,9 +55,9 @@
 // The modem boot pin needs to follow the startup sequence.
 #define BOARD_PWRKEY_PIN                    (4)
 #define BOARD_ADC_PIN                       (35)
-// The modem power switch must be set to HIGH for the modem to supply power.
-#define BOARD_POWERON_PIN                   (12)
-#define MODEM_RING_PIN                      (33)
+// Switches the modem supply (HIGH = on), only if the DIP switch for the 4G module is off.
+// PWRKEY is held active by hardware, the modem only stays off without supply.
+#define BOARD_POWERON_PIN                   (33)
 #define MODEM_RESET_PIN                     (5)
 #define BOARD_MISO_PIN                      (2)
 #define BOARD_MOSI_PIN                      (15)

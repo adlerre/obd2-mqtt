@@ -71,8 +71,18 @@
 #elif defined(MAX17048_I2C_ADDRESS)
 #define DEVICE_BATTERY_VOLTAGE  true
 #define DEVICE_BATTERY_LEVEL    true
-// TODO: deep sleep needs ULP-RISC-V on ESP32-S3 (not available with Arduino 2.x)
+#if defined(HAS_ULP_RISCV)
+// in deep sleep the ULP-RISC-V watches the cell voltage, see ulp_riscv/main.c
+#define DEVICE_CAN_DEEP_SLEEP   true
+#include "driver/rtc_io.h"
+#include "ulp_riscv.h"
+
+#define ULP_VCELL_THRESHOLD_MV  20      // wake up if the cell voltage rises by this value
+#define ULP_WAKEUP_PERIOD_S     5       // measurement interval in deep sleep
+#define ULP_SETTLE_TIME_S       120     // cell voltage recovers after the modem is switched off
+#else
 #define DEVICE_CAN_DEEP_SLEEP   false
+#endif
 
 #define REG_VCELL               0x02    // 16-bit word, 78.125 uV/LSB
 #define REG_LEVEL               0x04
