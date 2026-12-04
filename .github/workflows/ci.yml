@@ -74,10 +74,7 @@ jobs:
             T-SIM7070G,
             T-SIM7070G_BLE,
             WS-A7670E_BLE,
-            WS-A7670E_R2_BLE,
-            P3_T-A7670X,
-            P3_T-A7670X_BLE,
-            P3_WS-A7670E_BLE
+            WS-A7670E_R2_BLE
           ]
 
     steps:
@@ -123,7 +120,6 @@ jobs:
       # pioarduino compiles the IDF libs (custom_sdkconfig) on the first run, which yields a
       # different project checksum than later runs, so the next run wipes the build dir
       - name: Compile framework libraries (pioarduino)
-        if: startsWith(matrix.envs, 'P3_')
         run: pio run -e ${{ matrix.envs }}
 
       - name: Build Firmware
@@ -167,10 +163,7 @@ jobs:
             T-SIM7070G,
             T-SIM7070G_BLE,
             WS-A7670E_BLE,
-            WS-A7670E_R2_BLE,
-            P3_T-A7670X,
-            P3_T-A7670X_BLE,
-            P3_WS-A7670E_BLE
+            WS-A7670E_R2_BLE
           ]
 
     steps:

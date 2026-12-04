@@ -3,7 +3,7 @@
 ## What you need?
 
 * an installed Home Assistant with Mosquitto Broker
-* (optional) an installed PlatformIO
+* (optional) an installed PlatformIO (Core 6.2.0 or newer, Python 3.10 or newer)
 * (optional) an installed Node.js and NPM
 * a ESP32 with [SIM800L](https://de.aliexpress.com/item/33045221960.html)
   or [A7670](https://de.aliexpress.com/item/1005006477044118.html)
@@ -52,6 +52,11 @@ the [Web Installer](https://adlerre.github.io/obd2-mqtt/).
 </p>
 
 ### Build
+
+The firmware is built with [pioarduino](https://github.com/pioarduino/platform-espressif32) (Arduino 3.x on ESP-IDF 5.5).
+The ESP-IDF libraries are compiled from the `custom_sdkconfig` in `platformio.ini`, so the first build of an
+environment (and every switch between environments with a different configuration, e.g. to or from a `_BLE` variant)
+takes a few minutes longer.
 
 Build firmware.bin
 
