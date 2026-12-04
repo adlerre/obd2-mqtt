@@ -584,17 +584,23 @@ bool GSM::hasGPSLocation() {
 void GSM::enableGPS() {
 #if defined TINY_GSM_MODEM_HAS_GPS
 #if !defined(TINY_GSM_MODEM_SARAR5) // not needed for this module
-    long start = millis();
     Serial.print("Enabling GPS/GNSS/GLONASS...");
-    while (!modem.enableGPS(MODEM_GPS_ENABLE_GPIO) && millis() - start < 5000) {
-        Serial.print(".");
+    bool gpsOn = modem.enableGPS(MODEM_GPS_ENABLE_GPIO);
+#if defined(TINY_GSM_MODEM_A76XXSSL) || defined(TINY_GSM_MODEM_A76XX)
+    if (!gpsOn) {
+        // A76xx only sends "+CGNSSPWR: READY!" when GNSS is powered on. If it was already on
+        // (ESP restarted without a modem power cycle), enableGPS() fails after its 30s wait.
+        modem.sendAT(GF("+CGNSSPWR?"));
+        gpsOn = modem.waitResponse(1000L, GF("+CGNSSPWR: 1")) == 1;
+        modem.waitResponse();
     }
+#endif
 
-    if (millis() - start > 5000) {
-        Serial.println("...timeout");
-    } else {
+    if (gpsOn) {
         Serial.println("...success");
         modem.setGPSBaud(115200);
+    } else {
+        Serial.println("...failed");
     }
 #endif
 #elif defined LILYGO_GPS_SHIELD
