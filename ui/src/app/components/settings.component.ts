@@ -388,6 +388,10 @@ export class SettingsComponent implements OnInit {
             typeof input.mqtt.discoveryInterval == "string"
                 ? parseInt(input.mqtt.discoveryInterval, 10)
                 : input.mqtt.discoveryInterval;
+        res.mqtt.stoppedDataInterval =
+            typeof input.mqtt.stoppedDataInterval == "string"
+                ? parseInt(input.mqtt.stoppedDataInterval, 10)
+                : input.mqtt.stoppedDataInterval;
         res.mqtt.diagnosticInterval =
             typeof input.mqtt.diagnosticInterval == "string"
                 ? parseInt(input.mqtt.diagnosticInterval, 10)

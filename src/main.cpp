@@ -105,6 +105,7 @@ std::atomic<unsigned long> lastMQTTStaticDiagnosticOutput{0};
 std::atomic<unsigned long> lastMQTTDTCDiagnosticOutput{0};
 std::atomic<unsigned long> lastMQTTLocationOutput{0};
 
+std::atomic<unsigned long> lastMQTTOBDOutput{0};
 std::atomic<unsigned long> engineStoppedSince{0};
 std::atomic_bool stoppedThrottleActive{false};
 
@@ -768,7 +769,7 @@ void mqttSendData() {
         // the engine was started again, resume the regular data interval right away
         stoppedThrottleActive = false;
         engineStoppedSince = 0;
-        lastMQTTOutput = 0;
+        lastMQTTOBDOutput = 0;
     }
 
     if (millis() < lastMQTTOutput) {
@@ -845,8 +846,14 @@ void mqttSendData() {
                 }
             }
 
-            if (sendOBDData()) {
-                lastMQTTOutput = calcTimestamp(nextDataInterval());
+            // only the OBD data is throttled while the engine is stopped, see nextDataInterval()
+            if (millis() >= lastMQTTOBDOutput) {
+                if (sendOBDData()) {
+                    lastMQTTOBDOutput = calcTimestamp(nextDataInterval());
+                    lastMQTTOutput = calcTimestamp(Settings.MQTT.getDataInterval());
+                }
+            } else {
+                lastMQTTOutput = calcTimestamp(Settings.MQTT.getDataInterval());
             }
         } else if (mqtt.sendTopicUpdate(LWT_TOPIC, LWT_CONNECTED)) {
             const uint iv = Settings.MQTT.getDataInterval() * 5;

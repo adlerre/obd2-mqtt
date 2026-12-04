@@ -29,20 +29,26 @@
         </div>
     </div>
     <form novalidate (ngSubmit)="onSubmit(form)" [formGroup]="form">
-        @if (canDeepSleep) {
-            <fieldset [formGroup]="general" class="mt-0">
-                <legend>General</legend>
-                <div class="row mb-2">
-                    <label for="sleepTimeout" class="col-sm-2 control-label">Auto sleep timeout (sec)</label>
-                    <div class="col-sm-10">
-                        <input formControlName="sleepTimeout" type="number" id="sleepTimeout" autocapitalize="off"
-                               autocorrect="off"
-                               placeholder="Auto shutdown timeout"
-                               class="form-control"
-                               [class]="{'is-invalid': general.controls.sleepTimeout.errors}"
-                        >
-                    </div>
+        <fieldset [formGroup]="general" class="mt-0">
+            <legend>General</legend>
+            <div class="row mb-2">
+                <label for="sleepTimeout" class="col-sm-2 control-label">
+                    @if (canDeepSleep) {
+                        Auto sleep timeout (sec)
+                    } @else {
+                        Engine stopped timeout (sec)
+                    }
+                </label>
+                <div class="col-sm-10">
+                    <input formControlName="sleepTimeout" type="number" id="sleepTimeout" autocapitalize="off"
+                           autocorrect="off"
+                           placeholder="Auto shutdown timeout"
+                           class="form-control"
+                           [class]="{'is-invalid': general.controls.sleepTimeout.errors}"
+                    >
                 </div>
+            </div>
+            @if (canDeepSleep) {
                 <div class="row mb-2">
                     <label for="sleepDuration" class="col-sm-2 control-label">Sleep duration (sec)</label>
                     <div class="col-sm-10">
@@ -54,9 +60,9 @@
                         >
                     </div>
                 </div>
-            </fieldset>
-        }
-        <fieldset [formGroup]="wifi" [class]="{'mt-0': !canDeepSleep}">
+            }
+        </fieldset>
+        <fieldset [formGroup]="wifi">
             <legend>WiFi Access Point</legend>
             <div class="row mb-2">
                 <label for="ssid" class="col-sm-2 control-label">SSID</label>
