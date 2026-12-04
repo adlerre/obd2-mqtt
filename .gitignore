@@ -17,4 +17,5 @@
 /sdkconfig.defaults
 /CMakeLists.txt
 /dependencies.lock
+/src/idf_component.yml
 /.mcp.json
