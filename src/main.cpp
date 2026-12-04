@@ -125,17 +125,44 @@ size_t getESPHeapSize() {
     return heap_caps_get_free_size(MALLOC_CAP_8BIT);
 }
 
+// set by deepSleep(), the tasks park themselves at the start of their next loop
+std::atomic_bool sleepPending{false};
+std::atomic_bool outputTaskParked{false};
+std::atomic_bool stateTaskParked{false};
+
+[[noreturn]] void parkTask() {
+    if (xTaskGetCurrentTaskHandle() == outputTaskHdl) {
+        outputTaskParked = true;
+    } else if (xTaskGetCurrentTaskHandle() == stateTaskHdl) {
+        stateTaskParked = true;
+    }
+    for (;;) {
+        delay(1000);
+    }
+}
+
+bool isTaskRunning(TaskHandle_t hdl, const std::atomic_bool &parked) {
+    return hdl != nullptr && hdl != xTaskGetCurrentTaskHandle() && !parked;
+}
+
 void deepSleep(const int sec) {
+    // the other task may already prepare the sleep
+    if (sleepPending.exchange(true)) {
+        parkTask();
+    }
+
     log_d("Prepare nap...");
+    // Deleting the other task could leave a lock (modem UART, Bluetooth) taken, so wait until it
+    // has parked itself. The calling task must not be deleted, it enters deep sleep below.
+    const unsigned long start = millis();
+    while ((isTaskRunning(outputTaskHdl, outputTaskParked) || isTaskRunning(stateTaskHdl, stateTaskParked))
+           && millis() - start < 60000) {
+        delay(100);
+    }
+
     WiFi.disconnect(true);
     OBD.end();
     gsm.powerOff();
-    if (outputTaskHdl != nullptr) {
-        vTaskDelete(outputTaskHdl);
-    }
-    if (stateTaskHdl != nullptr) {
-        vTaskDelete(stateTaskHdl);
-    }
     log_d("...ZzZzZz.");
     GSM::deepSleep(sec * 1000);
 }
@@ -826,6 +853,9 @@ void mqttSendData() {
 
 [[noreturn]] void readStatesTask(void *parameters) {
     for (;;) {
+        if (sleepPending) {
+            parkTask();
+        }
         if (!wifiAPInUse) {
             if (clearDTC) {
                 DEBUG_PORT.print("DTC reset ");
@@ -846,6 +876,9 @@ void mqttSendData() {
 [[noreturn]] void outputTask(void *parameters) {
     unsigned long checkInterval = 0;
     for (;;) {
+        if (sleepPending) {
+            parkTask();
+        }
         if (!wifiAPInUse) {
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
             if (GSM::isBatteryUsed()) {
