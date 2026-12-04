@@ -20,6 +20,12 @@
 #include <OBDStates.h>
 #include <ExprParser.h>
 #include "helper.h"
+#include <cstring>
+
+#if defined(USE_BLE) && ESP_ARDUINO_VERSION_MAJOR >= 3
+// NimBLE-Arduino does not flag BLE as in use, without this initArduino() releases the BLE controller memory
+#include "esp32-hal-alloc-ble-mem.h"
+#endif
 
 OBDClass::OBDClass() : OBDStates(&elm327), elm327() {
     protocol = AUTOMATIC;
@@ -90,10 +96,10 @@ OBDClass::OBDClass() : OBDStates(&elm327), elm327() {
                 return millis();
             }
             size_t pos = 0;
-            string vstr = varName;
-            if ((pos = vstr.find('.')) != string::npos) {
-                string vn = vstr.substr(0, pos);
-                string op = vstr.substr(pos + 1);
+            std::string vstr = varName;
+            if ((pos = vstr.find('.')) != std::string::npos) {
+                std::string vn = vstr.substr(0, pos);
+                std::string op = vstr.substr(pos + 1);
 
                 auto *state = getStateByName(vn.c_str());
                 if (state != nullptr) {
@@ -109,16 +115,16 @@ OBDClass::OBDClass() : OBDStates(&elm327), elm327() {
                         if (state->getPayload() != nullptr) {
                             size_t si = op.find(':');
                             int i = strtol(
-                                (si != string::npos ? op.substr(1, si - 1) : op.substr(1)).c_str(),
+                                (si != std::string::npos ? op.substr(1, si - 1) : op.substr(1)).c_str(),
                                 nullptr,
                                 10);
-                            int j = si != string::npos ? strtol(op.substr(si + 1).c_str(), nullptr, 10) : i + 1;
+                            int j = si != std::string::npos ? strtol(op.substr(si + 1).c_str(), nullptr, 10) : i + 1;
                             if (j - i <= 8) {
                                 int sidx = (i - 1) * 2;
                                 int eidx = (j - 1) * 2;
                                 if (sidx > 0 && eidx > sidx && sidx <= strlen(state->getPayload()) && eidx <= strlen(
                                         state->getPayload())) {
-                                    string bstr = string(state->getPayload()).substr(sidx, eidx - sidx);
+                                    std::string bstr = std::string(state->getPayload()).substr(sidx, eidx - sidx);
                                     return strtol(bstr.c_str(), nullptr, 16);
                                 }
                                 Serial.println("Index out of bound");
@@ -519,7 +525,12 @@ connect:
         ESP.restart();
     }
 #else
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    // controller is built for BR/EDR only (no BLE), request classic mode explicitly
+    if (!serialBt.begin("OBD2MQTT", true, true)) {
+#else
     if (!serialBt.begin("OBD2MQTT", true)) {
+#endif
         Serial.println("========== serialBT failed!");
         ESP.restart();
     }

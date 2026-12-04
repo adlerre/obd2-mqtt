@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <ArduinoHttpClient.h>
+#include "WebSocketClient.h"
 
 class MQTTWebSocketClient : public WebSocketClient {
 public:

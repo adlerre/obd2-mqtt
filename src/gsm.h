@@ -16,6 +16,7 @@
  */
 #pragma once
 #include <Arduino.h>
+#include <string>
 
 // Set serial for AT commands (to the module)
 // Use Hardware Serial on Mega, Leonardo, Micro
@@ -56,7 +57,12 @@
 #include <numeric>
 #define DEVICE_CAN_DEEP_SLEEP   true
 #include "driver/rtc_io.h"
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+#include "ulp_adc.h"
+#include "esp32-hal-periman.h"
+#else
 #include "driver/adc.h"
+#endif
 
 #include "esp32/ulp.h"
 #include "soc/soc.h"

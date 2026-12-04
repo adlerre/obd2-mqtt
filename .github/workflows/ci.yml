@@ -49,14 +49,6 @@ jobs:
       matrix:
         envs:
           [
-            SIM800L_IP5306_VERSION_20190610,
-            SIM800L_IP5306_VERSION_20190610_BLE,
-            SIM800L_AXP192_VERSION_20200327,
-            SIM800L_AXP192_VERSION_20200327_BLE,
-            SIM800C_AXP192_VERSION_20200609,
-            SIM800C_AXP192_VERSION_20200609_BLE,
-            SIM800L_IP5306_VERSION_20200811,
-            SIM800L_IP5306_VERSION_20200811_BLE,
             T-A7670X,
             T-A7670X_BLE,
             T-A7670X-NO-GPS,
@@ -117,6 +109,11 @@ jobs:
       - name: Clean old build files
         run: pio run --target clean -e ${{ matrix.envs }}
 
+      # pioarduino compiles the IDF libs (custom_sdkconfig) on the first run, which yields a
+      # different project checksum than later runs, so the next run wipes the build dir
+      - name: Compile framework libraries (pioarduino)
+        run: pio run -e ${{ matrix.envs }}
+
       - name: Build Firmware
         run: pio run -e ${{ matrix.envs }}
 
@@ -133,14 +130,6 @@ jobs:
       matrix:
         envs:
           [
-            SIM800L_IP5306_VERSION_20190610,
-            SIM800L_IP5306_VERSION_20190610_BLE,
-            SIM800L_AXP192_VERSION_20200327,
-            SIM800L_AXP192_VERSION_20200327_BLE,
-            SIM800C_AXP192_VERSION_20200609,
-            SIM800C_AXP192_VERSION_20200609_BLE,
-            SIM800L_IP5306_VERSION_20200811,
-            SIM800L_IP5306_VERSION_20200811_BLE,
             T-A7670X,
             T-A7670X_BLE,
             T-A7670X-NO-GPS,
@@ -195,6 +184,7 @@ jobs:
           mkdir -p package
           rm -rf package/*.zip
           cp -f ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin "package/boot_app0.bin"
+          ls -la ".pio/build/${{ matrix.envs }}/" 
           cp -f ".pio/build/${{ matrix.envs }}/firmware.bin" "package/firmware.bin"
           cp -f ".pio/build/${{ matrix.envs }}/bootloader.bin" "package/bootloader.bin"
           cp -f ".pio/build/${{ matrix.envs }}/partitions.bin" "package/partitions.bin"
