@@ -55,9 +55,10 @@
 // The modem boot pin needs to follow the startup sequence.
 #define BOARD_PWRKEY_PIN                    (4)
 #define BOARD_ADC_PIN                       (35)
-// Switches the modem supply (HIGH = on), only if the DIP switch for the 4G module is off.
-// PWRKEY is held active by hardware, the modem only stays off without supply.
-#define BOARD_POWERON_PIN                   (33)
+// The modem power switch must be set to HIGH for the modem to supply power.
+// Not GPIO 33 as on WS_A7670E: the R2 has octal PSRAM, which uses GPIO 33-37. Driving GPIO 33
+// stalls the PSRAM bus and the interrupt watchdog resets the chip (TG1WDT_SYS_RST).
+#define BOARD_POWERON_PIN                   (12)
 #define MODEM_RESET_PIN                     (5)
 #define BOARD_MISO_PIN                      (2)
 #define BOARD_MOSI_PIN                      (15)
