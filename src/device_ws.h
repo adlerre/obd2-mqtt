@@ -20,7 +20,9 @@
 #if defined(WS_A7670E)
 
 #define MODEM_BAUDRATE                      (115200)
-#define MODEM_DTR_PIN                       (25)
+// Schematic V1/V2: UART_DTR via TXB0104 level shifter (GPIO 25 does not exist on the ESP32-S3).
+// GPIO45 is a strapping pin (VDD_SPI), driving it after boot is fine.
+#define MODEM_DTR_PIN                       (45)
 #define MODEM_TX_PIN                        (18)
 #define MODEM_RX_PIN                        (17)
 // The modem boot pin needs to follow the startup sequence.
@@ -49,7 +51,9 @@
 
 #elif defined(WS_A7670E_R2)
 #define MODEM_BAUDRATE                      (115200)
-#define MODEM_DTR_PIN                       (25)
+// Schematic V1/V2: UART_DTR via TXB0104 level shifter (GPIO 25 does not exist on the ESP32-S3).
+// GPIO45 is a strapping pin (VDD_SPI), driving it after boot is fine.
+#define MODEM_DTR_PIN                       (45)
 #define MODEM_TX_PIN                        (18)
 #define MODEM_RX_PIN                        (17)
 // The modem boot pin needs to follow the startup sequence.
