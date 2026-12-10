@@ -41,54 +41,22 @@ TinyGPSPlus gps;
 #endif
 
 #if defined(MAX17048_I2C_ADDRESS)
-// DEBUG MAX17048: limits the diagnostic output, the output task reads in a tight loop
-static uint32_t max17048DebugCount = 0;
-#define MAX17048_DEBUG_MAX      30
-
 static bool max17048ReadReg16(const uint8_t reg, uint16_t &value) {
     uint8_t addr = MAX17048_I2C_ADDRESS;
-    const bool debug = max17048DebugCount < MAX17048_DEBUG_MAX;
 
-    // variant A: repeated start (since #140)
     Wire.beginTransmission(addr);
     Wire.write(reg);
     // keep the bus (repeated start), MAX17048 expects register pointer + read in one transaction
-    const uint8_t txA = Wire.endTransmission(false);
-    size_t rxA = 0;
-    if (txA == 0) {
-        rxA = Wire.requestFrom(addr, (uint8_t) 2);
+    if (Wire.endTransmission(false) != 0) {
+        return false;
     }
-    if (txA == 0 && rxA == 2) {
-        uint8_t msb = Wire.read();
-        uint8_t lsb = Wire.read();
-        value = ((uint16_t) msb << 8) | lsb;
-        if (debug) {
-            max17048DebugCount++;
-            Serial.printf("[MAX17048] reg 0x%02X A ok: 0x%04X\n", reg, value);
-        }
-        return true;
+    if (Wire.requestFrom(addr, (uint8_t) 2) != 2) {
+        return false;
     }
-
-    // variant B: STOP between register pointer and read (as in 0.43.0)
-    Wire.beginTransmission(addr);
-    Wire.write(reg);
-    const uint8_t txB = Wire.endTransmission(true);
-    size_t rxB = 0;
-    if (txB == 0) {
-        rxB = Wire.requestFrom(addr, (uint8_t) 2);
-    }
-    const bool okB = txB == 0 && rxB == 2;
-    if (okB) {
-        uint8_t msb = Wire.read();
-        uint8_t lsb = Wire.read();
-        value = ((uint16_t) msb << 8) | lsb;
-    }
-    if (debug) {
-        max17048DebugCount++;
-        Serial.printf("[MAX17048] reg 0x%02X A failed (tx %u, rx %u), B %s (tx %u, rx %u): 0x%04X\n",
-                      reg, txA, (unsigned) rxA, okB ? "ok" : "failed", txB, (unsigned) rxB, okB ? value : 0);
-    }
-    return okB;
+    uint8_t msb = Wire.read();
+    uint8_t lsb = Wire.read();
+    value = ((uint16_t) msb << 8) | lsb;
+    return true;
 }
 #endif
 
@@ -780,23 +748,7 @@ bool GSM::readGPSLocation(float &gpsLatitude, float &gpsLongitude, float &gpsAcc
 
 void GSM::initBattery() {
 #if defined(MAX17048_I2C_ADDRESS)
-    const bool started = Wire.begin(MAX17048_I2C_SDA, MAX17048_I2C_SCL);
-    // DEBUG MAX17048: bus state and scan
-    Serial.printf("[MAX17048] Wire.begin(SDA %d, SCL %d): %s, SDA level %d, SCL level %d\n",
-                  MAX17048_I2C_SDA, MAX17048_I2C_SCL, started ? "ok" : "FAILED",
-                  gpio_get_level(static_cast<gpio_num_t>(MAX17048_I2C_SDA)),
-                  gpio_get_level(static_cast<gpio_num_t>(MAX17048_I2C_SCL)));
-    Serial.print("[MAX17048] I2C scan:");
-    for (uint8_t a = 0x08; a < 0x78; a++) {
-        Wire.beginTransmission(a);
-        const uint8_t err = Wire.endTransmission();
-        if (err == 0) {
-            Serial.printf(" 0x%02X", a);
-        } else if (err != 2) {
-            Serial.printf(" (0x%02X err %u)", a, err);
-        }
-    }
-    Serial.println();
+    Wire.begin(MAX17048_I2C_SDA, MAX17048_I2C_SCL);
 #endif
 }
 
