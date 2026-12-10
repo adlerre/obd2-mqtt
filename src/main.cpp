@@ -151,7 +151,7 @@ void deepSleep(const int sec) {
         parkTask();
     }
 
-    log_d("Prepare nap...");
+    DEBUG_PORT.println("Prepare nap...");
     // Deleting the other task could leave a lock (modem UART, Bluetooth) taken, so wait until it
     // has parked itself. The calling task must not be deleted, it enters deep sleep below.
     const unsigned long start = millis();
@@ -163,7 +163,8 @@ void deepSleep(const int sec) {
     WiFi.disconnect(true);
     OBD.end();
     gsm.powerOff();
-    log_d("...ZzZzZz.");
+    DEBUG_PORT.println("...ZzZzZz.");
+    DEBUG_PORT.flush();
     GSM::deepSleep(sec * 1000);
 }
 
@@ -406,6 +407,7 @@ void onOBDConnectError() {
     ++obdConnectErrors;
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
     if (GSM::isBatteryUsed() && obdConnectErrors > 5) {
+        DEBUG_PORT.printf("OBD connect failed %d times on battery.\n", obdConnectErrors.load());
         deepSleep(Settings.General.getSleepDuration());
     }
 #endif

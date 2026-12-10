@@ -20,7 +20,9 @@
 #if defined(WS_A7670E)
 
 #define MODEM_BAUDRATE                      (115200)
-#define MODEM_DTR_PIN                       (25)
+// Schematic V1/V2: UART_DTR via TXB0104 level shifter (GPIO 25 does not exist on the ESP32-S3).
+// GPIO45 is a strapping pin (VDD_SPI), driving it after boot is fine.
+#define MODEM_DTR_PIN                       (45)
 #define MODEM_TX_PIN                        (18)
 #define MODEM_RX_PIN                        (17)
 // The modem boot pin needs to follow the startup sequence.
@@ -49,7 +51,9 @@
 
 #elif defined(WS_A7670E_R2)
 #define MODEM_BAUDRATE                      (115200)
-#define MODEM_DTR_PIN                       (25)
+// Schematic V1/V2: UART_DTR via TXB0104 level shifter (GPIO 25 does not exist on the ESP32-S3).
+// GPIO45 is a strapping pin (VDD_SPI), driving it after boot is fine.
+#define MODEM_DTR_PIN                       (45)
 #define MODEM_TX_PIN                        (18)
 #define MODEM_RX_PIN                        (17)
 // The modem boot pin needs to follow the startup sequence.
@@ -57,7 +61,9 @@
 #define BOARD_ADC_PIN                       (35)
 // Switches the modem supply (HIGH = on), only if the DIP switch for the 4G module is off.
 // PWRKEY is held active by hardware, the modem only stays off without supply.
-#define BOARD_POWERON_PIN                   (33)
+// Schematic V2.0: GPIO21 -> R34 -> M2A gate (wired with BAT_SET from the DIP switch).
+// Not GPIO 33 as on WS_A7670E: the ESP32-S3R8 has octal PSRAM, which uses GPIO 33-37.
+#define BOARD_POWERON_PIN                   (21)
 #define MODEM_RESET_PIN                     (5)
 #define BOARD_MISO_PIN                      (2)
 #define BOARD_MOSI_PIN                      (15)

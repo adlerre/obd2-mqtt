@@ -512,8 +512,10 @@ restart:
 void GSM::powerOff() {
     modem.poweroff();
 
-    // check if not response
-    while (modem.testAT()) {
+    // Wait until the modem stops responding, but not forever: on boards whose PWRKEY is held
+    // active (WS-A7670E) the modem boots again right after the power off and keeps answering.
+    const unsigned long start = millis();
+    while (modem.testAT(1000) && millis() - start < 30000) {
         delay(500);
     }
 
