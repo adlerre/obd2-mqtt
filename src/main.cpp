@@ -18,6 +18,7 @@
 
 #include <WiFi.h>
 #include <atomic>
+#include <mutex>
 
 #if !defined(CONFIG_BT_ENABLED)
 #error Bluetooth is not enabled! Please run `make menuconfig` to and enable it
@@ -118,6 +119,14 @@ RTC_DATA_ATTR std::atomic<float> gpsLongitude{0};
 RTC_DATA_ATTR std::atomic<float> gpsAccuracy{0};
 
 std::atomic_bool clearDTC{false};
+
+// Modem info for /api/modem. The handler runs in the async_tcp task: blocking AT commands there
+// trigger the task WDT (8 commands, each up to 1 s without modem answer) and would share the
+// modem UART with the output task. So the task that owns the modem fills this cache instead.
+#define MODEM_INFO_INTERVAL     10000
+std::mutex modemInfoMutex;
+std::string modemInfoPayload;
+unsigned long modemInfoTime = 0;
 
 TaskHandle_t outputTaskHdl;
 TaskHandle_t stateTaskHdl;
@@ -248,6 +257,29 @@ void startWiFiAP() {
     );
 }
 
+/**
+ * Reads the modem info into the cache. Only call it from the task that uses the modem.
+ */
+void updateModemInfo() {
+    std::string payload;
+    JsonDocument modemInfo;
+
+    modemInfo["name"] = gsm.modem.getModemName();
+    modemInfo["info"] = gsm.modem.getModemInfo();
+    modemInfo["signalQuality"] = gsm.modem.getSignalQuality();
+    modemInfo["ip"] = gsm.modem.getLocalIP();
+    modemInfo["IMEI"] = gsm.modem.getIMEI();
+    modemInfo["IMSI"] = gsm.modem.getIMSI();
+    modemInfo["CCID"] = gsm.modem.getSimCCID();
+    modemInfo["operator"] = gsm.modem.getOperator();
+
+    serializeJson(modemInfo, payload);
+
+    std::lock_guard<std::mutex> lock(modemInfoMutex);
+    modemInfoPayload = payload;
+    modemInfoTime = millis();
+}
+
 void startHttpServer() {
     server.on("/api/version", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(200, MIME_TYPE_PLAIN, getVersion());
@@ -351,21 +383,19 @@ void startHttpServer() {
     });
 
     server.on("/api/modem", HTTP_GET, [](AsyncWebServerRequest *request) {
+        // never talk to the modem here, see modemInfoPayload
         std::string payload;
-        JsonDocument modemInfo;
+        {
+            std::lock_guard<std::mutex> lock(modemInfoMutex);
+            payload = modemInfoPayload;
+        }
 
-        modemInfo["name"] = gsm.modem.getModemName();
-        modemInfo["info"] = gsm.modem.getModemInfo();
-        modemInfo["signalQuality"] = gsm.modem.getSignalQuality();
-        modemInfo["ip"] = gsm.modem.getLocalIP();
-        modemInfo["IMEI"] = gsm.modem.getIMEI();
-        modemInfo["IMSI"] = gsm.modem.getIMSI();
-        modemInfo["CCID"] = gsm.modem.getSimCCID();
-        modemInfo["operator"] = gsm.modem.getOperator();
-
-        serializeJson(modemInfo, payload);
-
-        request->send(200, MIME_TYPE_JSON, payload.c_str());
+        if (payload.empty()) {
+            // the modem is still starting up
+            request->send(503);
+        } else {
+            request->send(200, MIME_TYPE_JSON, payload.c_str());
+        }
     });
 
     server.on("/api/discoveredDevices", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -981,6 +1011,9 @@ void mqttSendData() {
             } else {
                 mqttSendData();
             }
+        } else if (millis() - modemInfoTime > MODEM_INFO_INTERVAL) {
+            // the output task owns the modem, keep the info for the AP current
+            updateModemInfo();
         }
         delay(50);
     }
@@ -1053,6 +1086,8 @@ void setup() {
     gsm.setNetworkMode(Settings.Mobile.getNetworkMode());
     gsm.connectToNetwork();
     gsm.enableGPS();
+    // the output task (if any) refreshes it while the AP is in use
+    updateModemInfo();
 
     OBD.onConnected(onOBDConnected);
     OBD.onConnectError(onOBDConnectError);
