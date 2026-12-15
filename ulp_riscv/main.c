@@ -20,7 +20,8 @@
  *
  * Reads the cell voltage (VCELL) of the MAX17048 fuel gauge and wakes the main CPU when it rises
  * by at least vcell_threshold above the lowest value seen since going to sleep, e.g. because the
- * car starts charging the battery.
+ * car starts charging the battery. It also wakes the main CPU when VCELL reaches vcell_ext_supply,
+ * a voltage only an external supply (USB) holds, because a full battery cannot rise much more.
  *
  * After the modem has been switched off, the cell voltage recovers for a while without any
  * charging. During the first settle_runs measurements the reference therefore follows the
@@ -48,6 +49,7 @@
 uint32_t sda_pin = 0;
 uint32_t scl_pin = 0;
 uint32_t vcell_threshold = 0;   // raw VCELL units (78.125 µV/LSB)
+uint32_t vcell_ext_supply = 0;  // raw VCELL units, 0 = off
 uint32_t vcell_min = 0;         // lowest VCELL since sleep, start value is set by the main CPU
 uint32_t settle_runs = 0;       // measurements where vcell_min follows the reading
 uint32_t vcell_last = 0;        // last VCELL reading
@@ -183,7 +185,7 @@ int main(void) {
         vcell_min = vcell;
     } else if (vcell_min == 0 || vcell < vcell_min) {
         vcell_min = vcell;
-    } else if (vcell >= vcell_min + vcell_threshold) {
+    } else if (vcell >= vcell_min + vcell_threshold || (vcell_ext_supply > 0 && vcell >= vcell_ext_supply)) {
         // no further runs, the main CPU takes over the I2C pins after boot
         ulp_riscv_timer_stop();
         ulp_riscv_wakeup_main_processor();

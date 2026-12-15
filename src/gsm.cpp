@@ -276,6 +276,7 @@ void GSM::ulpPrepareSleep() {
     ulp_scl_pin = MAX17048_I2C_SCL;
     // VCELL: 78.125 µV/LSB
     ulp_vcell_threshold = ULP_VCELL_THRESHOLD_MV * 1000 * 1000 / 78125;
+    ulp_vcell_ext_supply = VCELL_EXT_SUPPLY_MV * 1000 * 1000 / 78125;
     ulp_vcell_min = vcell;
     ulp_vcell_last = vcell;
     ulp_settle_runs = ULP_SETTLE_TIME_S / ULP_WAKEUP_PERIOD_S;
@@ -772,6 +773,9 @@ bool GSM::isBatteryUsed() {
     float vcell = raw * 78.125e-6f;
     if (vcell < 2.5f || vcell > 4.5f) {
         return false; // no cell
+    }
+    if (vcell * 1000 >= VCELL_EXT_SUPPLY_MV) {
+        return false; // external supply
     }
 
     // Read charging/discharging rate (signed)

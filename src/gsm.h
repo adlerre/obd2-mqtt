@@ -88,6 +88,10 @@
 #define REG_LEVEL               0x04
 #define REG_CRATE               0x16    // signed, 0.208 %/h per LSB
 #define CRATE_DISCHARGE_TH      (-4)    // ~ -0.83 %/h
+// Only an external supply keeps VBAT above a full cell (4.2 V): on the WS-A7670E the USB buck U8
+// holds it at ~4.27-4.30 V, also with a full battery (CRATE is no reliable sign then) or with the
+// battery switched off
+#define VCELL_EXT_SUPPLY_MV     4250
 
 #include <Wire.h>
 #endif
