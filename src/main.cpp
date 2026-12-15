@@ -109,12 +109,13 @@ std::atomic<unsigned long> lastMQTTDTCDiagnosticOutput{0};
 std::atomic<unsigned long> lastMQTTLocationOutput{0};
 
 std::atomic<int> signalQuality{0};
-std::atomic<float> gsmLatitude{0};
-std::atomic<float> gsmLongitude{0};
-std::atomic<float> gsmAccuracy{0};
-std::atomic<float> gpsLatitude{0};
-std::atomic<float> gpsLongitude{0};
-std::atomic<float> gpsAccuracy{0};
+// kept in RTC memory, so the last known location survives deep sleep
+RTC_DATA_ATTR std::atomic<float> gsmLatitude{0};
+RTC_DATA_ATTR std::atomic<float> gsmLongitude{0};
+RTC_DATA_ATTR std::atomic<float> gsmAccuracy{0};
+RTC_DATA_ATTR std::atomic<float> gpsLatitude{0};
+RTC_DATA_ATTR std::atomic<float> gpsLongitude{0};
+RTC_DATA_ATTR std::atomic<float> gpsAccuracy{0};
 
 std::atomic_bool clearDTC{false};
 
@@ -734,20 +735,25 @@ std::string buildLocationAttrib(const float lat, const float lon, const float ac
     return payload;
 }
 
+bool hasLocation(const float lat, const float lon) {
+    return lat != 0 || lon != 0;
+}
+
 bool sendLocationData() {
     const unsigned long start = millis();
     bool allSendsSuccessed = false;
 
     consoleSendHeader("location");
 
-    if (GSM::hasGSMLocation()) {
+    // no fix yet: send nothing, the retained topic keeps the last known location
+    if (GSM::hasGSMLocation() && hasLocation(gsmLatitude, gsmLongitude)) {
         allSendsSuccessed |= mqtt.sendTopicUpdate(
             HA_T_GSM_LOC,
             buildLocationAttrib(gsmLatitude, gsmLongitude, gsmAccuracy),
             true
         );
     }
-    if (GSM::hasGPSLocation()) {
+    if (GSM::hasGPSLocation() && hasLocation(gpsLatitude, gpsLongitude)) {
         allSendsSuccessed |= mqtt.sendTopicUpdate(
             HA_T_GPS_LOC,
             buildLocationAttrib(gpsLatitude, gpsLongitude, gpsAccuracy),
@@ -940,7 +946,10 @@ void mqttSendData() {
                     float gps_longitude = 0;
                     float gps_accuracy = 0;
 
-                    if (!(allReadSuccessed |= gsm.readGPSLocation(gps_latitude, gps_longitude, gps_accuracy))) {
+                    // check the GPS result alone: a GSM location must not hide a failed GPS read
+                    const bool gpsReadSuccessed = gsm.readGPSLocation(gps_latitude, gps_longitude, gps_accuracy);
+                    allReadSuccessed |= gpsReadSuccessed;
+                    if (!gpsReadSuccessed) {
                         gsm.checkGPS();
                     } else {
                         gpsLatitude = gps_latitude;
