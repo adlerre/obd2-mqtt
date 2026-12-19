@@ -88,6 +88,15 @@
 #define REG_LEVEL               0x04
 #define REG_CRATE               0x16    // signed, 0.208 %/h per LSB
 #define CRATE_DISCHARGE_TH      (-4)    // ~ -0.83 %/h
+// Only an external supply keeps VBAT above a full cell (4.2 V): on the WS-A7670E the USB buck U8
+// holds it at ~4.27-4.30 V, also with a full battery (CRATE is no reliable sign then) or with the
+// battery switched off.
+// Limitation: U8 is set to 4.27 V nominal (FB 110k/18k), but with part tolerance it can sit below
+// a full cell (~4.15 V seen on one board). Then the threshold never applies and only CRATE remains:
+// right after charging ends, a full battery feeds VBAT through the ideal diode Q5 until it falls to
+// the buck voltage, so CRATE goes negative and the board can sleep on USB. No GPIO senses UVBUS
+// (schematic V2.0), so there is no reliable sign without a hardware change.
+#define VCELL_EXT_SUPPLY_MV     4250
 
 #include <Wire.h>
 #endif
