@@ -59,7 +59,7 @@
 #define HAT_T_DTC               "dtc"
 #define HAT_T_CLEAR_DTC         "clearDTC"
 
-#include <numeric>
+#include <cmath>
 
 #include "settings.h"
 #include "helper.h"
@@ -92,8 +92,8 @@ std::atomic<int> obdConnectErrors{0};
 
 std::atomic<unsigned long> startTime{0};
 
-std::vector<uint32_t> batteryVoltages;
-std::atomic<unsigned long> batteryTime{0};
+// start of the current battery phase, 0 = on external supply
+std::atomic<unsigned long> batterySince{0};
 
 std::atomic_bool allDiscoverySend{false};
 std::atomic_bool allDiagnosticDiscoverySend{false};
@@ -161,7 +161,7 @@ void deepSleep(const int sec) {
         parkTask();
     }
 
-    log_d("Prepare nap...");
+    DEBUG_PORT.println("Prepare nap...");
     // Deleting the other task could leave a lock (modem UART, Bluetooth) taken, so wait until it
     // has parked itself. The calling task must not be deleted, it enters deep sleep below.
     const unsigned long start = millis();
@@ -173,7 +173,8 @@ void deepSleep(const int sec) {
     WiFi.disconnect(true);
     OBD.end();
     gsm.powerOff();
-    log_d("...ZzZzZz.");
+    DEBUG_PORT.println("...ZzZzZz.");
+    DEBUG_PORT.flush();
     GSM::deepSleep(sec * 1000);
 }
 
@@ -436,7 +437,8 @@ void onOBDConnectError() {
     obdConnected = false;
     ++obdConnectErrors;
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
-    if (GSM::isBatteryUsed() && obdConnectErrors > 5) {
+    if (Settings.General.isDeepSleepEnabled() && GSM::isBatteryUsed() && obdConnectErrors > 5) {
+        DEBUG_PORT.printf("OBD connect failed %d times on battery.\n", obdConnectErrors.load());
         deepSleep(Settings.General.getSleepDuration());
     }
 #endif
@@ -918,33 +920,37 @@ void mqttSendData() {
         if (!wifiAPInUse) {
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
             if (GSM::isBatteryUsed()) {
+                if (batterySince == 0) {
+                    batterySince = millis();
+                }
                 const unsigned int batVoltage = GSM::getBatteryVoltage();
                 if (batVoltage > MIN_VOLTAGE_LEVEL) {
-                    const int sum = std::accumulate(batteryVoltages.begin(), batteryVoltages.end(), 0);
-                    const double avgBat = static_cast<double>(sum) / batteryVoltages.size();
-                    if (millis() > batteryTime + 5000) {
-                        if (batteryVoltages.size() > 10) {
-                            batteryVoltages.erase(batteryVoltages.begin());
-                        }
-                        batteryVoltages.push_back(batVoltage);
-                        batteryTime = millis();
-                    }
-                    const bool drain = batteryVoltages.size() > 10 && batVoltage < (avgBat - 10);
-
+                    const unsigned long sleepTimeout = Settings.General.getSleepTimeout() * 1000UL;
+                    // NaN if no state is read regularly, then only the time on battery counts
                     const double avgLU = OBD.avgLastUpdate([](const OBDState *state) {
                         return state->isEnabled() &&
                                state->getType() == obd::READ && state->getUpdateInterval() > 0 &&
                                state->getUpdateInterval() <= 5 * 60 * 1000;
                     });
+                    // The OBD adapter stays powered with the ignition off, so the connection does not
+                    // fail, the ECU just stops answering. A voltage drop is no usable sign either: it
+                    // only lasts until the supply is gone, long before the OBD timeout is reached.
+                    const bool idle = Settings.General.isDeepSleepEnabled() &&
+                                      millis() - batterySince > sleepTimeout &&
+                                      (std::isnan(avgLU) || avgLU > sleepTimeout);
 
-                    if (batVoltage < LOW_VOLTAGE_LEVEL || (
-                            drain && avgLU > Settings.General.getSleepTimeout() * 1000)) {
+                    // low voltage always sleeps, even if deep sleep is disabled, to protect the battery
+                    if (batVoltage < LOW_VOLTAGE_LEVEL || idle) {
                         if (batVoltage < LOW_VOLTAGE_LEVEL) {
                             log_d("Battery has low voltage.");
+                        } else {
+                            log_d("No OBD data for %lu s on battery.", sleepTimeout / 1000);
                         }
                         deepSleep(Settings.General.getSleepDuration());
                     }
                 }
+            } else {
+                batterySince = 0;
             }
 #endif
 

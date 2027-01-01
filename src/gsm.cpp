@@ -276,6 +276,7 @@ void GSM::ulpPrepareSleep() {
     ulp_scl_pin = MAX17048_I2C_SCL;
     // VCELL: 78.125 µV/LSB
     ulp_vcell_threshold = ULP_VCELL_THRESHOLD_MV * 1000 * 1000 / 78125;
+    ulp_vcell_ext_supply = VCELL_EXT_SUPPLY_MV * 1000ULL * 1000 / 78125;
     ulp_vcell_min = vcell;
     ulp_vcell_last = vcell;
     ulp_settle_runs = ULP_SETTLE_TIME_S / ULP_WAKEUP_PERIOD_S;
@@ -512,8 +513,10 @@ restart:
 void GSM::powerOff() {
     modem.poweroff();
 
-    // check if not response
-    while (modem.testAT()) {
+    // Wait until the modem stops responding, but not forever: on boards whose PWRKEY is held
+    // active (WS-A7670E) the modem boots again right after the power off and keeps answering.
+    const unsigned long start = millis();
+    while (modem.testAT(1000) && millis() - start < 30000) {
         delay(500);
     }
 
@@ -771,6 +774,9 @@ bool GSM::isBatteryUsed() {
     if (vcell < 2.5f || vcell > 4.5f) {
         return false; // no cell
     }
+    if (vcell * 1000 >= VCELL_EXT_SUPPLY_MV) {
+        return false; // external supply
+    }
 
     // Read charging/discharging rate (signed)
     if (!max17048ReadReg16(REG_CRATE, raw)) {
@@ -833,7 +839,7 @@ bool GSM::canDeepSleep() {
 
 void GSM::deepSleep(uint32_t ms) {
 #if DEVICE_CAN_DEEP_SLEEP
-    esp_sleep_enable_timer_wakeup(ms * 1000);
+    esp_sleep_enable_timer_wakeup(ms * 1000ULL);
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
     ulpPrepareSleep();
     esp_deep_sleep_start();

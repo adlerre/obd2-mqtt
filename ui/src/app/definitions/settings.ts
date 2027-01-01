@@ -16,6 +16,7 @@
  */
 
 export interface GeneralSettings {
+    deepSleep?: boolean;
     sleepTimeout?: number;
     sleepDuration?: number;
 }

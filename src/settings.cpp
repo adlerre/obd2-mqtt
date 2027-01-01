@@ -93,13 +93,23 @@ bool SettingsClass::parseJson(std::string json) {
 }
 
 void GeneralSettings::readJson(JsonDocument &doc) {
+    general.deepSleep = doc["general"]["deepSleep"] | true;
     general.sleepTimeout = doc["general"]["sleepTimeout"] | 5 * 60;
     general.sleepDuration = doc["general"]["sleepDuration"] | 60 * 60;
 }
 
 void GeneralSettings::writeJson(JsonDocument &doc) {
+    doc["general"]["deepSleep"] = general.deepSleep;
     doc["general"]["sleepTimeout"] = general.sleepTimeout;
     doc["general"]["sleepDuration"] = general.sleepDuration;
+}
+
+bool GeneralSettings::isDeepSleepEnabled() const {
+    return general.deepSleep;
+}
+
+void GeneralSettings::setDeepSleepEnabled(const bool enabled) {
+    general.deepSleep = enabled;
 }
 
 int GeneralSettings::getSleepTimeout() const {

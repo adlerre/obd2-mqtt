@@ -88,6 +88,11 @@ describe("SettingsComponent", () => {
         expect((<HTMLInputElement>getElement("input[type='submit']")).disabled).toBeTrue();
     });
 
+    it("should enable deep sleep by default", () => {
+        expect((<HTMLInputElement>getElement("#deepSleep")).checked).toBeTrue();
+        expect(component.form.value.general.deepSleep).toBeTrue();
+    });
+
     it("should submit be enabled", () => {
         expect(getElement("#settings")).toBeTruthy();
 
