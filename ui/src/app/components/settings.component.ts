@@ -180,6 +180,7 @@ export class SettingsComponent implements OnInit {
 
     constructor() {
         this.general = new FormGroup({
+            deepSleep: new FormControl<boolean>(true),
             sleepTimeout: new FormControl<number>(5 * 60, Validators.min(60)),
             sleepDuration: new FormControl<number>(60 * 60, Validators.min(300)),
         });

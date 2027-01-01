@@ -406,7 +406,7 @@ void onOBDConnectError() {
     obdConnected = false;
     ++obdConnectErrors;
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
-    if (GSM::isBatteryUsed() && obdConnectErrors > 5) {
+    if (Settings.General.isDeepSleepEnabled() && GSM::isBatteryUsed() && obdConnectErrors > 5) {
         DEBUG_PORT.printf("OBD connect failed %d times on battery.\n", obdConnectErrors.load());
         deepSleep(Settings.General.getSleepDuration());
     }
@@ -899,9 +899,11 @@ void mqttSendData() {
                     // The OBD adapter stays powered with the ignition off, so the connection does not
                     // fail, the ECU just stops answering. A voltage drop is no usable sign either: it
                     // only lasts until the supply is gone, long before the OBD timeout is reached.
-                    const bool idle = millis() - batterySince > sleepTimeout &&
+                    const bool idle = Settings.General.isDeepSleepEnabled() &&
+                                      millis() - batterySince > sleepTimeout &&
                                       (std::isnan(avgLU) || avgLU > sleepTimeout);
 
+                    // low voltage always sleeps, even if deep sleep is disabled, to protect the battery
                     if (batVoltage < LOW_VOLTAGE_LEVEL || idle) {
                         if (batVoltage < LOW_VOLTAGE_LEVEL) {
                             log_d("Battery has low voltage.");

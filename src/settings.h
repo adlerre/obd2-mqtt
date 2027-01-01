@@ -45,6 +45,7 @@ namespace ArduinoJson {
 
 class GeneralSettings {
     struct {
+        bool deepSleep;
         int sleepTimeout;
         int sleepDuration;
     } general{};
@@ -56,6 +57,10 @@ class GeneralSettings {
     friend class SettingsClass;
 
 public:
+    bool isDeepSleepEnabled() const;
+
+    void setDeepSleepEnabled(bool enabled);
+
     int getSleepTimeout() const;
 
     void setSleepTimeout(int timeout);
