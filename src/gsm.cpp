@@ -276,7 +276,7 @@ void GSM::ulpPrepareSleep() {
     ulp_scl_pin = MAX17048_I2C_SCL;
     // VCELL: 78.125 µV/LSB
     ulp_vcell_threshold = ULP_VCELL_THRESHOLD_MV * 1000 * 1000 / 78125;
-    ulp_vcell_ext_supply = VCELL_EXT_SUPPLY_MV * 1000 * 1000 / 78125;
+    ulp_vcell_ext_supply = VCELL_EXT_SUPPLY_MV * 1000ULL * 1000 / 78125;
     ulp_vcell_min = vcell;
     ulp_vcell_last = vcell;
     ulp_settle_runs = ULP_SETTLE_TIME_S / ULP_WAKEUP_PERIOD_S;
